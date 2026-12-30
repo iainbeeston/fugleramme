@@ -37,8 +37,8 @@ SATURATION = 0.5
 
 # Times TARGET_PAPER, each of these is 214.7: the web page's cream comes out a neutral grey.
 _LIFT = np.array([0.887, 0.906, 0.950])
-_PIVOT = 182
 _CONTRAST = 1.15
+_PIVOT = 182
 # Rec. 601 luma, the grey a pixel's saturation is measured from.
 _LUMA = (0.299, 0.587, 0.114)
 _FADE = 4
