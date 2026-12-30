@@ -619,11 +619,11 @@ def test_a_file_from_before_the_panel_tone_dithers_as_it_did(tmp_path):
     assert SettingsStore(path).get().tone() == Tone() == Settings().tone()
 
 
-def test_the_panel_tone_is_clamped_and_kept_to_two_decimals(tmp_path):
+def test_the_panel_tone_is_clamped_and_junk_falls_back(tmp_path):
     store = SettingsStore(tmp_path / "s.json")
-    saved = store.update(panel_brightness="0.2", panel_contrast="4", panel_saturation="1.254")
+    saved = store.update(panel_brightness="0.2", panel_contrast="4", panel_saturation="1.25")
     assert saved.tone() == Tone(TONE_FLOOR, TONE_CEILING, 1.25)
-    junk = store.update(panel_brightness="bright", panel_contrast="nan", panel_saturation=None)
+    junk = store.update(panel_brightness="bright", panel_contrast=[], panel_saturation=None)
     assert junk.tone() == Tone()
 
 

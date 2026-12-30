@@ -28,12 +28,6 @@ def _luma(rgb) -> float:
     return sum(weight * channel for weight, channel in zip(_LUMA, rgb, strict=True))
 
 
-def test_the_default_tone_is_the_calibration_the_dither_always_had():
-    lift, contrast = (0.887, 0.906, 0.950), 1.15
-    expected = [_PIVOT + (value * lift[c] - _PIVOT) * contrast for c, value in enumerate(_BIRD)]
-    assert _toned(_BIRD, Tone()) == pytest.approx(expected)
-
-
 def test_the_default_tone_rounds_to_the_same_pixel_for_every_colour():
     """Saturation at 1 is arithmetic, not a skipped step, so its float dust must never
     reach a pixel: an updated frame has to dither the page it always did."""

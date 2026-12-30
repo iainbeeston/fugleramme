@@ -54,7 +54,6 @@ from ..settings import (
     ROTATIONS,
     TONE_CEILING,
     TONE_FLOOR,
-    TONE_STEP,
     Settings,
     lookback_order,
     merged,
@@ -153,7 +152,6 @@ _ENV.globals.update(
     PASSWORD_SET=PASSWORD_SET,
     TONE_CEILING=TONE_CEILING,
     TONE_FLOOR=TONE_FLOOR,
-    TONE_STEP=TONE_STEP,
 )
 
 

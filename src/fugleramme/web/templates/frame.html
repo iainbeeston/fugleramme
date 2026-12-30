@@ -51,7 +51,7 @@
   {# Multipliers of the dither's own correction (dither.Tone); the tick is where it stands. #}
   <div id="panel-tone"{% if not panel %} class="off"{% endif %}>
     {% for field, caption, value in tones %}
-    {{ slider(field, caption, value, TONE_FLOOR, TONE_CEILING, TONE_STEP, "", "tone-default", not panel) }}
+    {{ slider(field, caption, value, TONE_FLOOR, TONE_CEILING, 0.05, "", "tone-default", not panel) }}
     {% endfor %}
     <datalist id="tone-default"><option value="1"></option></datalist>
   </div>

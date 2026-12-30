@@ -107,13 +107,13 @@ function sync() {
   syncMargin();
 }
 
-// A margin slider renders on release, or a keyboard step. A changed margin also
-// shows in black on the panel and the web view, for holding a mat up to it,
-// debounced like the preview: a keyboard step is a change of its own.
+// A slider renders on release, or a keyboard step. A changed margin also shows
+// in black on the panel and the web view, for holding a mat up to it, debounced
+// like the preview: a keyboard step is a change of its own.
 let matTimer = null;
 form.addEventListener("change", (e) => {
-  if (!e.target.name.startsWith("margin")) return;
   if (e.target.type === "range") queueRender();
+  if (!e.target.name.startsWith("margin")) return;
   clearTimeout(matTimer);
   matTimer = setTimeout(async () => {
     try {
@@ -125,8 +125,7 @@ form.addEventListener("change", (e) => {
 // Capture, so a mode change settles which fields still submit before the shared
 // dirty check reads them - a round trip back to the saved mode is not a change.
 form.addEventListener("input", (e) => {
-  if (tone.contains(e.target)) {
-    // The dither's, which no preview shows: nothing to render.
+  if (tone.contains(e.target)) {  // the dither's, which no preview shows
     e.target.closest("label").querySelector("small").textContent = e.target.value;
     return;
   }

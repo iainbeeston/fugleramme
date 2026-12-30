@@ -95,10 +95,9 @@ REFRESH_OPTIONS = (
 # A quarter off each edge already leaves half the page, so margin stops here.
 MARGIN_CEILING = 25
 
-# The panel's tone sliders: multipliers of the dither's own correction, a step apart.
+# The panel's tone sliders: multipliers of the dither's own correction.
 TONE_FLOOR = 0.5
 TONE_CEILING = 1.5
-TONE_STEP = 0.05
 
 
 def lookback_order(hours: float) -> float:
@@ -261,11 +260,9 @@ def _as_int(value, default: int, lo: int, hi: int) -> int:
 
 def _as_tone(value, default: float) -> float:
     try:
-        tone = round(float(value), 2)
+        return max(TONE_FLOOR, min(TONE_CEILING, float(value)))
     except (TypeError, ValueError):
         return default
-    # Not NaN, which every comparison lets through.
-    return max(TONE_FLOOR, min(TONE_CEILING, tone)) if math.isfinite(tone) else default
 
 
 def _as_edge(value, default: int | None) -> int | None:
