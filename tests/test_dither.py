@@ -34,6 +34,16 @@ def test_the_default_tone_is_the_calibration_the_dither_always_had():
     assert _toned(_BIRD, Tone()) == pytest.approx(expected)
 
 
+def test_the_default_tone_rounds_to_the_same_pixel_for_every_colour():
+    """Saturation at 1 is arithmetic, not a skipped step, so its float dust must never
+    reach a pixel: an updated frame has to dither the page it always did."""
+    levels = np.arange(256, dtype=np.uint8)
+    rgb = np.meshgrid(levels, levels, levels, indexing="ij")
+    before = [_PIVOT + (channel * _LIFT[c] - _PIVOT) * _CONTRAST for c, channel in enumerate(rgb)]
+    for toned, was in zip(_toned(rgb, Tone()), before, strict=True):
+        assert (np.rint(toned) == np.rint(was)).all()
+
+
 def test_brightness_scales_the_three_lifts_together():
     toned = _toned(_BIRD, Tone(brightness=1.2))
     expected = [_PIVOT + (v * (_LIFT[c] * 1.2) - _PIVOT) * _CONTRAST for c, v in enumerate(_BIRD)]
