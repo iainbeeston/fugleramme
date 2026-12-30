@@ -32,6 +32,7 @@ from .config import (
 from .languages import NONE, SCIENTIFIC, STATION
 from .modes import DEFAULT_MODE, MODES
 from .render.collage import DEFAULT_MARGIN, DEFAULT_RANKING, NO_LIMIT, RANKINGS
+from .render.dither import Tone
 from .render.fonts import DEFAULT_FONT, DEFAULT_LABEL_SIZE, FONTS, LABEL_SIZES
 from .render.packing import DEFAULT_LAYOUT, LAYOUTS
 from .source import (
@@ -94,6 +95,11 @@ REFRESH_OPTIONS = (
 # A quarter off each edge already leaves half the page, so margin stops here.
 MARGIN_CEILING = 25
 
+# The panel's tone sliders: multipliers of the dither's own correction, a step apart.
+TONE_FLOOR = 0.5
+TONE_CEILING = 1.5
+TONE_STEP = 0.05
+
 
 def lookback_order(hours: float) -> float:
     """Sort key: ALL_TIME is the longest window, not the shortest, and TODAY
@@ -120,6 +126,11 @@ class Settings:
     external_panel_size: str = SAME_AS_INKY
     lookback_hours: float = 24
     refresh_minutes: int = 0
+    # What the panel's dither makes of the birds (`dither.Tone`). 1 is the calibration
+    # the dither had before these were settings.
+    panel_brightness: float = 1.0
+    panel_contrast: float = 1.0
+    panel_saturation: float = 1.0
     # The collage's own default, as a percent.
     margin: int = round(DEFAULT_MARGIN * 100)
     # The panel's edges while unlocked, on the glass unrotated. None follows `margin`.
@@ -208,6 +219,10 @@ class Settings:
         long, short = max(resolution), min(resolution)
         return (short, long) if self.rotation % 180 else (long, short)
 
+    def tone(self) -> Tone:
+        """The panel's tone as the dither takes it."""
+        return Tone(self.panel_brightness, self.panel_contrast, self.panel_saturation)
+
     def glass_margins(self) -> tuple[int, int, int, int]:
         """The panel's margins on the glass, unrotated: top, right, bottom, left."""
         if self.margin_lock:
@@ -242,6 +257,15 @@ def _as_int(value, default: int, lo: int, hi: int) -> int:
         return max(lo, min(hi, int(value)))
     except (TypeError, ValueError):
         return default
+
+
+def _as_tone(value, default: float) -> float:
+    try:
+        tone = round(float(value), 2)
+    except (TypeError, ValueError):
+        return default
+    # Not NaN, which every comparison lets through.
+    return max(TONE_FLOOR, min(TONE_CEILING, tone)) if math.isfinite(tone) else default
 
 
 def _as_edge(value, default: int | None) -> int | None:
@@ -373,6 +397,9 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
         ),
         lookback_hours=_as_hours(raw.get("lookback_hours"), d.lookback_hours),
         refresh_minutes=_as_int(raw.get("refresh_minutes"), d.refresh_minutes, 0, 24 * 60),
+        panel_brightness=_as_tone(raw.get("panel_brightness"), d.panel_brightness),
+        panel_contrast=_as_tone(raw.get("panel_contrast"), d.panel_contrast),
+        panel_saturation=_as_tone(raw.get("panel_saturation"), d.panel_saturation),
         margin=_as_int(raw.get("margin"), d.margin, 0, MARGIN_CEILING),
         margin_lock=_as_bool(raw.get("margin_lock"), d.margin_lock),
         margin_top=_as_edge(raw.get("margin_top"), d.margin_top),

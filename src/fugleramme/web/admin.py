@@ -52,6 +52,9 @@ from ..settings import (
     MARGIN_CEILING,
     REFRESH_OPTIONS,
     ROTATIONS,
+    TONE_CEILING,
+    TONE_FLOOR,
+    TONE_STEP,
     Settings,
     lookback_order,
     merged,
@@ -148,6 +151,9 @@ _ENV.globals.update(
     MARGIN_CEILING=MARGIN_CEILING,
     MOST_STATIONS=MOST_STATIONS,
     PASSWORD_SET=PASSWORD_SET,
+    TONE_CEILING=TONE_CEILING,
+    TONE_FLOOR=TONE_FLOOR,
+    TONE_STEP=TONE_STEP,
 )
 
 
@@ -607,6 +613,10 @@ def frame_tab(settings: Settings, panel_size: tuple[int, int], detected: bool) -
         panel_size=picked,
         rotations=[(r, f"{r}° {_ASPECT[r % 180]}") for r in ROTATIONS],
         refreshes=_refreshes(settings),
+        tones=[
+            (f"panel_{name}", name.title(), f"{getattr(settings, f'panel_{name}'):g}")
+            for name in ("brightness", "contrast", "saturation")
+        ],
         resolutions=resolutions,
         aspects=[(aspect, aspect) for aspect in WEB_ASPECTS],
     )

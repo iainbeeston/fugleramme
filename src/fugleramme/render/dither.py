@@ -15,6 +15,10 @@ dithering against the blend measures color distance in roughly panel space.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
 from PIL import Image
 
@@ -31,9 +35,12 @@ BLACK = 0  # the index, for painting straight onto a dithered page
 # driver's remap will land on the wrong color.
 SATURATION = 0.5
 
+# Times TARGET_PAPER, each of these is 214.7: the web page's cream comes out a neutral grey.
 _LIFT = np.array([0.887, 0.906, 0.950])
 _PIVOT = 182
 _CONTRAST = 1.15
+# Rec. 601 luma, the grey a pixel's saturation is measured from.
+_LUMA = (0.299, 0.587, 0.114)
 _FADE = 4
 _HALO = 12
 _HALO_REACH = 32
@@ -57,11 +64,31 @@ def _palette_image() -> Image.Image:
     return pal
 
 
-def _boost(rgb: np.ndarray, lift: np.ndarray | float = _LIFT) -> np.ndarray:
-    return _PIVOT + (rgb * lift - _PIVOT) * _CONTRAST
+@dataclass(frozen=True)
+class Tone:
+    """What the admin makes of `_pop`'s correction, each a multiplier: of `_LIFT`, of
+    `_CONTRAST`, and of how far a color stands from its own grey. All ones is the
+    frame's calibration."""
+
+    brightness: float = 1.0
+    contrast: float = 1.0
+    saturation: float = 1.0
 
 
-def _pop(image: Image.Image) -> Image.Image:
+def _toned(rgb: Sequence[Any], tone: Tone) -> list[Any]:
+    """Red, green and blue, each a number or an array, lifted, stretched about `_PIVOT`
+    and spread from their grey. Unclipped."""
+    contrast = _CONTRAST * tone.contrast
+    boosted = [
+        _PIVOT + (rgb[c] * (_LIFT[c] * tone.brightness) - _PIVOT) * contrast for c in range(3)
+    ]
+    if tone.saturation == 1:
+        return boosted
+    grey = sum(weight * channel for weight, channel in zip(_LUMA, boosted, strict=True))
+    return [grey + (channel - grey) * tone.saturation for channel in boosted]
+
+
+def _pop(image: Image.Image, tone: Tone) -> Image.Image:
     """Darken the birds so pale plumage takes ink. The paper and the halos keep
     their tone, or the halos would ring the birds."""
     rgb = np.asarray(image.convert("RGB"))
@@ -73,18 +100,19 @@ def _pop(image: Image.Image) -> Image.Image:
     )
     halo = _reach(dist <= 1, dist <= _HALO, _HALO_REACH) > 0
     out = np.empty_like(rgb)
-    back = paper - _boost(paper)
+    back = paper - np.array(_toned(list(paper), tone))
     for rows in bands:
         keep = np.maximum(np.exp(-dist[rows] / _FADE), halo[rows])
+        toned = _toned([rgb[rows, :, c] for c in range(3)], tone)
         for c in range(3):
-            boosted = _boost(rgb[rows, :, c], _LIFT[c])
-            out[rows, :, c] = np.clip(np.rint(boosted + keep * back[c]), 0, 255)
+            out[rows, :, c] = np.clip(np.rint(toned[c] + keep * back[c]), 0, 255)
     return Image.fromarray(out)
 
 
-def dither(image: Image.Image) -> Image.Image:
+def dither(image: Image.Image, tone: Tone = Tone()) -> Image.Image:
     """Quantize an RGB image to the 6-color panel palette (returns mode "P")."""
-    return _pop(image).quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
+    popped = _pop(image, tone)
+    return popped.quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
 
 
 def monochrome(image: Image.Image) -> Image.Image:

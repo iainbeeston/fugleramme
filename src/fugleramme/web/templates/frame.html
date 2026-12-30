@@ -3,8 +3,9 @@
    that need one are always rendered with their declarations, and disabled
    without one, so a save then leaves the stored values alone. #}
 {% from "macros.html" import options, checkbox, hint %}
-{% macro slider(field, caption, value) -%}
-<label><span><span class="caption">{{ caption }}</span> <small>{{ value }}%</small></span><input type="range" name="{{ field }}" min="0" max="{{ MARGIN_CEILING }}" step="1" value="{{ value }}"></label>
+{# A margin, unless told otherwise. `marks` names a datalist of the stops to tick. #}
+{% macro slider(field, caption, value, lo=0, hi=MARGIN_CEILING, step=1, unit="%", marks="", disabled=false) -%}
+<label><span><span class="caption">{{ caption }}</span> <small>{{ value }}{{ unit }}</small></span><input type="range" name="{{ field }}" min="{{ lo }}" max="{{ hi }}" step="{{ step }}" value="{{ value }}"{% if marks %} list="{{ marks }}"{% endif %}{{ flags(disabled=disabled) }}></label>
 {%- endmacro %}
 {% set lock = "The web view takes the panel's shape and rotation." %}
 {% set lock_off = lock ~ " Only available with an Inky Impression panel connected or the external e-ink panel enabled." %}
@@ -43,6 +44,17 @@
     <select name="rotation">{{ options(rotations, settings.rotation) }}</select></label>
   <label><span>Refresh {{ hint("How long the panel holds a page before new birds may change it") }}</span>
     <select name="refresh_minutes">{{ options(refreshes, settings.refresh_minutes) }}</select></label>
+</div>
+
+<div class="card">
+  <h2>Panel tone {{ hint("How strongly the birds are corrected for e-ink. 1 is the frame's own setting. The paper and the names stay as they are.\n\nOnly the panels show it, once you save: the preview and the web view are full color.") }}</h2>
+  {# Multipliers of the dither's own correction (dither.Tone); the tick is where it stands. #}
+  <div id="panel-tone"{% if not panel %} class="off"{% endif %}>
+    {% for field, caption, value in tones %}
+    {{ slider(field, caption, value, TONE_FLOOR, TONE_CEILING, TONE_STEP, "", "tone-default", not panel) }}
+    {% endfor %}
+    <datalist id="tone-default"><option value="1"></option></datalist>
+  </div>
 </div>
 
 <div class="card">

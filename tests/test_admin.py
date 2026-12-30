@@ -428,6 +428,27 @@ def test_the_margin_offers_each_edge_while_there_is_a_panel(tmp_path, source):
     assert 'name="margin" min="0"' in bare
 
 
+def test_the_panel_tone_is_three_sliders_marked_at_the_default(tmp_path, source):
+    page = _page(tmp_path, source(), panel_contrast=1.3, panel_saturation=0.85)
+    slider = 'min="0.5" max="1.5" step="0.05"'
+    assert f'name="panel_brightness" {slider} value="1" list="tone-default">' in page
+    assert f'name="panel_contrast" {slider} value="1.3" list="tone-default">' in page
+    assert f'name="panel_saturation" {slider} value="0.85" list="tone-default">' in page
+    assert "<small>0.85</small>" in page and '<div id="panel-tone">' in page
+    assert '<datalist id="tone-default"><option value="1"></option></datalist>' in page
+
+    # Disabled, a slider posts nothing, so the stored tone stands.
+    bare = _page(tmp_path, source(), detected=False, panel_contrast=1.3)
+    assert '<div id="panel-tone" class="off">' in bare
+    assert f'name="panel_contrast" {slider} value="1.3" list="tone-default" disabled>' in bare
+
+
+def test_a_posted_panel_tone_is_saved(tmp_path):
+    store = SettingsStore(tmp_path / "s.json")
+    saved = store.update(**admin.form_changes({"panel_contrast": ["1.3"]}))
+    assert (saved.panel_brightness, saved.panel_contrast) == (1.0, 1.3)
+
+
 def test_unticking_the_margin_lock_is_a_change(tmp_path):
     store = SettingsStore(tmp_path / "s.json")
     post = {admin.CHECKBOXES: ["show_names margin_lock"], "margin_top": ["10"]}

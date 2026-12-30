@@ -17,6 +17,16 @@ How the frame hangs: 0° or 180° for landscape, 90° or 270° for portrait. Def
 
 The shortest time the panel holds a render before newly heard birds may change it. Default is **As soon as it changes**. This is a floor and not a timer, and affects all modes. If you have a busy station, you can use this to avoid constant redraws.
 
+### Panel tone (panel only)
+
+How strongly the birds are corrected for e-ink before they are reduced to the panel's six colours. Each slider runs from 0.5 to 1.5, and the mark at **1** is the default: the frame's own setting.
+
+- **Brightness**: lower darkens the birds, higher lightens them.
+- **Contrast**: higher pushes light and dark further apart.
+- **Saturation**: higher makes the colours stronger, lower makes them weaker.
+
+Only the birds change: the paper and the names stay as they are. Applies to the Inky Impression and the external e-ink panel, and shows on them once you save. The preview and the web view are full colour and do not show it. Without a panel there is nothing to correct, and therefore the sliders are disabled.
+
 ### Resolution (web only)
 
 The resolution of the web renders. Default is **1080p**. Independent from the e-ink panel's own size (automatically identified).

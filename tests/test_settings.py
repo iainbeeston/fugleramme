@@ -21,6 +21,7 @@ from fugleramme.config import (
 )
 from fugleramme.languages import NONE, SCIENTIFIC
 from fugleramme.panel import _TRANSPOSE
+from fugleramme.render.dither import Tone
 from fugleramme.render.fonts import DEFAULT_FONT, DEFAULT_LABEL_SIZE
 from fugleramme.render.packing import DEFAULT_LAYOUT
 from fugleramme.settings import (
@@ -29,6 +30,8 @@ from fugleramme.settings import (
     MARGIN_CEILING,
     ROTATIONS,
     TODAY,
+    TONE_CEILING,
+    TONE_FLOOR,
     Settings,
     SettingsStore,
     from_env,
@@ -607,3 +610,24 @@ def test_wifi_setup_is_on_and_the_hotspot_open_unless_set(tmp_path):
 def test_a_hotspot_password_wpa2_would_refuse_is_not_saved(tmp_path, typed, kept):
     store = SettingsStore(tmp_path / "settings.json")
     assert store.update(hotspot_password=typed).hotspot_password == kept
+
+
+def test_a_file_from_before_the_panel_tone_dithers_as_it_did(tmp_path):
+    """An updated frame keeps its settings.json, which names no tone."""
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"rotation": 90}))
+    assert SettingsStore(path).get().tone() == Tone() == Settings().tone()
+
+
+def test_the_panel_tone_is_clamped_and_kept_to_two_decimals(tmp_path):
+    store = SettingsStore(tmp_path / "s.json")
+    saved = store.update(panel_brightness="0.2", panel_contrast="4", panel_saturation="1.254")
+    assert saved.tone() == Tone(TONE_FLOOR, TONE_CEILING, 1.25)
+    junk = store.update(panel_brightness="bright", panel_contrast="nan", panel_saturation=None)
+    assert junk.tone() == Tone()
+
+
+def test_the_panel_tone_reaches_the_dither_as_it_is_saved(tmp_path):
+    store = SettingsStore(tmp_path / "s.json")
+    store.update(panel_brightness="0.85", panel_contrast="1.3", panel_saturation="1.05")
+    assert SettingsStore(tmp_path / "s.json").get().tone() == Tone(0.85, 1.3, 1.05)

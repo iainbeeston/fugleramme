@@ -22,11 +22,13 @@ function syncMode() {
   dim(ranking, on && capped);
 }
 
-// Without a panel there is nothing to turn or lock to.
+// Without a panel there is nothing to turn, lock to or correct for.
+const tone = document.getElementById("panel-tone");
 function syncPanel() {
   reveal(document.getElementById("panel-size"), form.external_panel.checked);
   dim(form.rotation.closest("label"), Boolean(glass()));
   dim(document.getElementById("web-lock"), Boolean(glass()));
+  dim(tone, Boolean(glass()));
   const hint = document.getElementById("lock-hint");
   hint.setAttribute("aria-label", glass() ? hint.dataset.on : hint.dataset.off);
 }
@@ -105,13 +107,13 @@ function sync() {
   syncMargin();
 }
 
-// A slider renders on release, or a keyboard step. A changed margin also shows
-// in black on the panel and the web view, for holding a mat up to it, debounced
-// like the preview: a keyboard step is a change of its own.
+// A margin slider renders on release, or a keyboard step. A changed margin also
+// shows in black on the panel and the web view, for holding a mat up to it,
+// debounced like the preview: a keyboard step is a change of its own.
 let matTimer = null;
 form.addEventListener("change", (e) => {
-  if (e.target.type === "range") queueRender();
   if (!e.target.name.startsWith("margin")) return;
+  if (e.target.type === "range") queueRender();
   clearTimeout(matTimer);
   matTimer = setTimeout(async () => {
     try {
@@ -123,6 +125,11 @@ form.addEventListener("change", (e) => {
 // Capture, so a mode change settles which fields still submit before the shared
 // dirty check reads them - a round trip back to the saved mode is not a change.
 form.addEventListener("input", (e) => {
+  if (tone.contains(e.target)) {
+    // The dither's, which no preview shows: nothing to render.
+    e.target.closest("label").querySelector("small").textContent = e.target.value;
+    return;
+  }
   if (e.target.type === "range") {
     e.target.closest("label").querySelector("small").textContent = e.target.value + "%";
     // Locked, the edges follow, so unlocking starts them at the one margin.

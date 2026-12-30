@@ -17,6 +17,7 @@ from PIL import Image
 
 from fugleramme import api, modes, service
 from fugleramme.config import Config
+from fugleramme.render.dither import Tone
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import MatTest, Status
 
@@ -261,6 +262,42 @@ def test_the_refresh_floor_paces_the_birds_but_never_a_saved_setting(
 
     # The first page, then a held trade, then the saved setting.
     assert render.call_count == 2
+
+
+def test_a_saved_panel_tone_repaints_the_panel_with_it(tmp_path, images, detector):
+    """The tone is the dither's, not the page's: the birds have not moved, so only the
+    loop's own key can tell it there is something new for the glass."""
+    url, _httpd = detector(count=4, seed=0)
+    config = Config(
+        images_dir=images,
+        detector_url=url,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    store = SettingsStore(config.config_path, Settings(detector_url=url))
+    store.update(refresh_minutes=10)
+    ticks = 0
+
+    def sleep(_seconds):
+        nonlocal ticks
+        ticks += 1
+        if ticks == 1:
+            store.update(panel_contrast=1.3)
+        if ticks == 3:
+            raise _Stop
+
+    with (
+        patch.object(service.updates, "available", return_value=None),
+        patch.object(service, "dither", side_effect=service.dither) as dither,
+        patch.object(service.time, "sleep", sleep),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    # The first page, the saved tone, and then nothing new to show.
+    assert [call.args[1] for call in dither.call_args_list] == [Tone(), Tone(contrast=1.3)]
 
 
 def test_signing_in_does_not_let_the_birds_past_the_refresh_floor(
