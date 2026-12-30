@@ -31,7 +31,7 @@ def _luma(rgb) -> float:
 def test_the_default_tone_is_the_calibration_the_dither_always_had():
     lift, contrast = (0.887, 0.906, 0.950), 1.15
     expected = [_PIVOT + (value * lift[c] - _PIVOT) * contrast for c, value in enumerate(_BIRD)]
-    assert _toned(_BIRD, Tone()) == expected
+    assert _toned(_BIRD, Tone()) == pytest.approx(expected)
 
 
 def test_brightness_scales_the_three_lifts_together():

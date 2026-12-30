@@ -82,8 +82,6 @@ def _toned(rgb: Sequence[Any], tone: Tone) -> list[Any]:
     boosted = [
         _PIVOT + (rgb[c] * (_LIFT[c] * tone.brightness) - _PIVOT) * contrast for c in range(3)
     ]
-    if tone.saturation == 1:
-        return boosted
     grey = sum(weight * channel for weight, channel in zip(_LUMA, boosted, strict=True))
     return [grey + (channel - grey) * tone.saturation for channel in boosted]
 
