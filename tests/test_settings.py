@@ -607,3 +607,25 @@ def test_wifi_setup_is_on_and_the_hotspot_open_unless_set(tmp_path):
 def test_a_hotspot_password_wpa2_would_refuse_is_not_saved(tmp_path, typed, kept):
     store = SettingsStore(tmp_path / "settings.json")
     assert store.update(hotspot_password=typed).hotspot_password == kept
+
+
+def test_a_file_from_before_the_dithers_keeps_the_standard_one(tmp_path):
+    """An updated frame keeps its settings.json, which names no dither."""
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"rotation": 90}))
+    assert SettingsStore(path).get().panel_dither == Settings().panel_dither == "classic"
+
+
+def test_the_dither_is_one_of_the_table_or_the_one_it_was(tmp_path):
+    store = SettingsStore(tmp_path / "s.json")
+    assert store.update(panel_dither="blue-noise").panel_dither == "blue-noise"
+    assert store.update(panel_dither="halftone").panel_dither == "classic"
+
+
+def test_no_chart_is_shown_until_one_is_picked_and_only_one_from_the_table(tmp_path):
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"rotation": 90}))
+    store = SettingsStore(path)
+    assert store.get().panel_chart == Settings().panel_chart == ""
+    assert store.update(panel_chart="bleed").panel_chart == "bleed"
+    assert store.update(panel_chart="plaid").panel_chart == ""  # junk is no chart

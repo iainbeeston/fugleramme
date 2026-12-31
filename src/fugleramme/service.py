@@ -22,11 +22,14 @@ import threading
 import time
 from dataclasses import replace
 
+from PIL import Image
+
 from . import __version__, buttons, languages, modes, taxa, updates, wifi
 from .api import Configured
 from .config import Config
 from .languages import namer
 from .panel import Panel, external_resolution, init_panel, resolution_of
+from .render import charts
 from .render.dither import BLACK, dither, monochrome
 from .render.page import banded
 from .settings import Settings, SettingsStore, from_env
@@ -70,6 +73,18 @@ def detector(config: Config) -> tuple[SettingsStore, Configured]:
     source = Configured(store)
     languages.use(source)
     return store, source
+
+
+def _inked(ctx: modes.Context, method: str, chart: str) -> Image.Image:
+    """The panel's page in its six inks: the test chart that is picked, or the page
+    through the dither that is."""
+    if not chart:
+        return dither(modes.render(ctx), method)
+
+    def reference(size: tuple[int, int]) -> Image.Image:
+        return modes.render(replace(ctx, mode="reference", resolution=size))
+
+    return charts.chart(chart, ctx.resolution, reference)
 
 
 def _due(minutes: int, last: float | None) -> bool:
@@ -272,7 +287,8 @@ def run(config: Config) -> None:
         )
         try:
             last_artless = _log_artless(ctx, last_artless)
-            key = (modes.state_key(ctx), outside, settings.rotation, test is not None)
+            how = (settings.panel_dither, settings.panel_chart)
+            key = (modes.state_key(ctx), outside, settings.rotation, test is not None, how)
             # The floor paces the birds alone; a saved setting, or a test starting or
             # ending, goes straight through.
             paced = (_paced(settings), test)
@@ -281,17 +297,20 @@ def run(config: Config) -> None:
             )
             if due and test is not None:
                 # The glass's alone: /frame.e6 and /frame.png keep the page.
-                pending = (banded(dither(modes.render(ctx)), ctx.margin, BLACK), settings.rotation)
+                pending = (
+                    banded(dither(modes.render(ctx), how[0]), ctx.margin, BLACK),
+                    settings.rotation,
+                )
                 log.info("Showing a margin test on the panel at %dx%d", *size)
                 last_key, last_settings = key, paced
             elif due:
-                panel_image = dither(modes.render(ctx))
+                panel_image = _inked(ctx, *how)
                 panel_image.save(config.output_path)
                 log.info("Rendered %s for the panel at %dx%d", ctx.mode, *size)
                 frame = (panel_image, settings.rotation)
                 external = frame
                 if outside != size:
-                    external = (dither(modes.render(replace(ctx, resolution=outside))), frame[1])
+                    external = (_inked(replace(ctx, resolution=outside), *how), frame[1])
                     log.info("Rendered %s for the external panel at %dx%d", ctx.mode, *outside)
                 status.rendered(external)
                 last_key, last_settings, last_render = key, paced, time.monotonic()

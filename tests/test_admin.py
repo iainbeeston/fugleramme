@@ -16,6 +16,8 @@ from fugleramme import fake, languages, modes
 from fugleramme.birdweather import BirdWeatherSource
 from fugleramme.config import BIRDNET_PORT, DEFAULT_DETECTOR_URL
 from fugleramme.languages import namer
+from fugleramme.render.charts import CHARTS
+from fugleramme.render.dither import DITHERS
 from fugleramme.settings import MARGIN_CEILING, Settings, SettingsStore, merged
 from fugleramme.source import BIRDNET_GO, BIRDWEATHER, NEEDS_PASSWORD
 from fugleramme.status import Status
@@ -426,6 +428,37 @@ def test_the_margin_offers_each_edge_while_there_is_a_panel(tmp_path, source):
     )
     assert 'name="margin_lock" disabled>' in bare
     assert 'name="margin" min="0"' in bare
+
+
+def test_the_dithers_are_offered_while_there_is_a_panel(tmp_path, source):
+    page = _page(tmp_path, source(), panel_dither="oklab")
+    assert '<select name="panel_dither">' in page
+    assert '<option value="classic">Standard</option>' in page
+    assert '<option value="oklab" selected>Experimental: perceptual</option>' in page
+    assert page.count('<option value="') >= len(DITHERS)
+    assert all(f'<option value="{key}"' in page for key in DITHERS)
+
+    # Disabled, it posts nothing, so the stored choice stands.
+    assert '<select name="panel_dither" disabled>' in _page(tmp_path, source(), detected=False)
+
+
+def test_the_test_charts_are_offered_while_there_is_a_panel(tmp_path, source):
+    page = _page(tmp_path, source(), panel_chart="ramps")
+    assert '<select name="panel_chart">' in page
+    assert '<option value="">None</option>' in page
+    assert '<option value="ramps" selected>Ink ramps</option>' in page
+    assert all(f'<option value="{key}"' in page for key in CHARTS)
+    assert '<select name="panel_chart" disabled>' in _page(tmp_path, source(), detected=False)
+    saved = SettingsStore(tmp_path / "c.json").update(
+        **admin.form_changes({"panel_chart": ["mixes"]})
+    )
+    assert saved.panel_chart == "mixes"
+
+
+def test_a_posted_dither_is_saved(tmp_path):
+    store = SettingsStore(tmp_path / "s.json")
+    saved = store.update(**admin.form_changes({"panel_dither": ["vivid-plain"]}))
+    assert saved.panel_dither == "vivid-plain"
 
 
 def test_unticking_the_margin_lock_is_a_change(tmp_path):

@@ -16,6 +16,7 @@ from PIL import Image, features
 
 from fugleramme import fake, modes
 from fugleramme.api import ApiSource
+from fugleramme.config import REPO_ROOT
 from fugleramme.languages import NONE, STATION, Namer, namer, numeric
 from fugleramme.names import normalize
 from fugleramme.render.collage import KEY_LIMIT, NO_LIMIT
@@ -97,7 +98,8 @@ def _ctx(source, images, tmp_path, mode, panel=False, **overrides):
 
 def test_every_mode_is_offered_and_the_default_is_the_collage():
     assert modes.DEFAULT_MODE == "collage"
-    assert list(modes.MODES) == ["collage", "latest", "arrival"]
+    assert list(modes.MODES) == ["collage", "latest", "arrival", "reference"]
+    assert [k for k, m in modes.MODES.items() if not m.walked] == ["reference"]
     assert [k for k, m in modes.MODES.items() if m.windowed] == ["collage"]
     assert modes.mode_of("gone") is modes.MODES["collage"]
 
@@ -390,3 +392,14 @@ def test_a_name_no_face_here_can_draw_reads_as_the_scientific_one(
 
     monkeypatch.setattr(features, "check", lambda name: name == "raqm" or check(name))
     assert modes._labeller(ctx)(TIT) == arabic
+
+
+def test_the_reference_page_is_the_same_whatever_is_heard(tmp_path, source):
+    art = REPO_ROOT / "assets" / "artwork"
+    quiet = _ctx(source(rows=[]), art, tmp_path, "reference")
+    busy = _ctx(source(rows=[_row(2, TIT, 2), _row(1, BLACKBIRD, 1)]), art, tmp_path, "reference")
+    assert modes.state_key(quiet) == modes.state_key(busy)
+    assert modes.render(quiet).tobytes() == modes.render(busy).tobytes()
+    assert modes.subjects(busy) == []
+    assert modes.render(quiet).size == (400, 300)
+    assert modes.state_key(quiet) != modes.state_key(replace(quiet, mode="collage"))

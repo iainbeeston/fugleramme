@@ -17,6 +17,7 @@ from PIL import Image
 
 from fugleramme import api, modes, service
 from fugleramme.config import Config
+from fugleramme.render import charts
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import MatTest, Status
 
@@ -261,6 +262,135 @@ def test_the_refresh_floor_paces_the_birds_but_never_a_saved_setting(
 
     # The first page, then a held trade, then the saved setting.
     assert render.call_count == 2
+
+
+def test_a_saved_dither_repaints_the_panel_with_it(tmp_path, images, detector):
+    """The dither is not the page's: the birds have not moved, so only the loop's own
+    key can tell it there is something new for the glass."""
+    url, _httpd = detector(count=4, seed=0)
+    config = Config(
+        images_dir=images,
+        detector_url=url,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    store = SettingsStore(config.config_path, Settings(detector_url=url))
+    store.update(refresh_minutes=10)
+    ticks = 0
+
+    def sleep(_seconds):
+        nonlocal ticks
+        ticks += 1
+        if ticks == 1:
+            store.update(panel_dither="blue-noise")
+        if ticks == 3:
+            raise _Stop
+
+    with (
+        patch.object(service.updates, "available", return_value=None),
+        patch.object(service, "dither", side_effect=service.dither) as dither,
+        patch.object(service.time, "sleep", sleep),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    # The first page, the saved dither, and then nothing new to show.
+    assert [call.args[1] for call in dither.call_args_list] == ["classic", "blue-noise"]
+
+
+def test_the_external_panel_s_page_and_a_margin_test_take_the_saved_dither_too(
+    tmp_path, images, detector
+):
+    url, _httpd = detector(count=4, seed=0)
+    config = Config(
+        images_dir=images,
+        detector_url=url,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    store = SettingsStore(config.config_path, Settings(detector_url=url))
+    store.update(external_panel=True, external_panel_size="4", panel_dither="oklab")
+    status = Status()
+    panel = SimpleNamespace(resolution=(800, 480), driver="", push=lambda _image, _rotation: None)
+    ticks = 0
+
+    def sleep(_seconds):
+        nonlocal ticks
+        ticks += 1
+        if ticks == 1:
+            status.mat_test = MatTest(4, (20, 0, 0, 0), service.time.monotonic() + 60)
+        if ticks == 2:
+            raise _Stop
+
+    with (
+        patch.object(service.updates, "available", return_value=None),
+        patch.object(service, "init_panel", return_value=panel),
+        patch.object(service.buttons, "watch"),
+        patch.object(service, "Status", return_value=status),
+        patch.object(service, "dither", side_effect=service.dither) as dither,
+        patch.object(service.time, "sleep", sleep),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    # The Inky's page, the external panel's at its own size, then the test.
+    drawn = [(call.args[0].size, *call.args[1:]) for call in dither.call_args_list]
+    assert drawn == [((800, 480), "oklab"), ((640, 400), "oklab"), ((800, 480), "oklab")]
+
+
+def test_a_picked_chart_takes_the_glass_and_the_frame_and_leaves_with_the_setting(
+    tmp_path, images, detector
+):
+    """The chart is the panel's page while it is picked, on the Inky and on the external
+    panel at its own size, whatever the dither; unpicked, the birds are back."""
+    url, _httpd = detector(count=4, seed=0)
+    config = Config(
+        images_dir=images,
+        detector_url=url,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    store = SettingsStore(config.config_path, Settings(detector_url=url))
+    store.update(external_panel=True, external_panel_size="4", panel_chart="bleed")
+    status = Status()
+    pushed: list[Image.Image] = []
+    framed: list[Image.Image] = []
+    panel = SimpleNamespace(
+        resolution=(800, 480), driver="", push=lambda image, _rotation: pushed.append(image)
+    )
+    ticks = 0
+
+    def sleep(_seconds):
+        nonlocal ticks
+        ticks += 1
+        assert status.frame is not None
+        framed.append(status.frame[0])
+        if ticks == 1:
+            store.update(panel_chart="")
+        if ticks == 2:
+            raise _Stop
+
+    with (
+        patch.object(service.updates, "available", return_value=None),
+        patch.object(service, "init_panel", return_value=panel),
+        patch.object(service.buttons, "watch"),
+        patch.object(service, "Status", return_value=status),
+        patch.object(service.time, "sleep", sleep),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    bleed = charts.sheet((800, 480), charts.PATCHES["bleed"])
+    assert np.array_equal(np.asarray(pushed[0]), bleed)
+    assert np.array_equal(np.asarray(framed[0]), charts.sheet((640, 400), charts.PATCHES["bleed"]))
+    assert not np.array_equal(np.asarray(pushed[1]), bleed)  # the birds again
+    assert framed[1].size == (640, 400) and framed[1] is not framed[0]
 
 
 def test_signing_in_does_not_let_the_birds_past_the_refresh_floor(

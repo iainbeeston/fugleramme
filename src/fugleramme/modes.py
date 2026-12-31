@@ -33,6 +33,7 @@ from .render import fonts
 from .render.collage import KEY_LIMIT, NO_LIMIT, gather_entries, render_collage, selected_species
 from .render.page import NEW, Edges, day_ordinal
 from .render.plate import effective_margin, render_plate
+from .render.reference import BIRDS, render_reference
 from .render.setup import setup_page
 from .source import Source, Species
 
@@ -132,6 +133,8 @@ class Mode:
     subjects: Callable[[Context], list[str]]
     # Driven by the lookback window: the admin offers the setting.
     windowed: bool = False
+    # Button A steps through it.
+    walked: bool = True
 
 
 def _newcomers(ctx: Context) -> frozenset[str]:
@@ -331,6 +334,12 @@ def _collage_subjects(ctx: Context) -> list[str]:
     return sorted(_selected(ctx, keys) + artless(ctx, keys))
 
 
+def _reference(ctx: Context) -> Image.Image:
+    # Day 0, not today: the birds wear the same artwork every day, as a reference must.
+    entries = [(name, image_for(name, ctx.images_dir, ctx.style, 0)) for name in BIRDS]
+    return render_reference(entries, ctx.resolution, ctx.textured, ctx.margin)
+
+
 # Insertion order is the order button A walks.
 MODES: dict[str, Mode] = {
     "collage": Mode("Collage (default)", _collage, _collage_key, _collage_subjects, windowed=True),
@@ -341,6 +350,14 @@ MODES: dict[str, Mode] = {
         lambda ctx: [h[0]] if (h := _holder(ctx)) else [],
     ),
     "arrival": Mode("Newest arrival", _arrival_page, _arrival_key, lambda ctx: _one(_arrival(ctx))),
+    # Nothing heard is on it. An aid for comparing `dither.DITHERS`, to go when they do.
+    "reference": Mode(
+        "Reference page (experimental)",
+        _reference,
+        lambda ctx: (ctx.margin,),  # all of it: no plate clamps this page's
+        lambda ctx: [],
+        walked=False,
+    ),
 }
 
 DEFAULT_MODE = "collage"

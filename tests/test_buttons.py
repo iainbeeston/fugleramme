@@ -27,10 +27,16 @@ def test_the_13_3_moves_button_c():
 def test_a_walks_the_modes_and_wraps(images_dir):
     settings = Settings()
     seen = []
-    for _ in range(len(MODES) + 1):
+    walked = [key for key, mode in MODES.items() if mode.walked]
+    for _ in range(len(walked) + 1):
         settings = Settings(mode=changes_for("A", settings, images_dir)["mode"])
         seen.append(settings.mode)
-    assert seen == list(MODES)[1:] + list(MODES)[:2]
+    assert seen == walked[1:] + walked[:2]
+    assert "reference" not in seen  # a test page is the admin's to show, not a button's
+
+
+def test_a_leaves_the_reference_page_for_the_first_mode(images_dir):
+    assert changes_for("A", Settings(mode="reference"), images_dir) == {"mode": next(iter(MODES))}
 
 
 def test_a_restarts_the_walk_from_an_unknown_mode(images_dir):

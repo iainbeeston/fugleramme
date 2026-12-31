@@ -31,7 +31,9 @@ from .config import (
 )
 from .languages import NONE, SCIENTIFIC, STATION
 from .modes import DEFAULT_MODE, MODES
+from .render.charts import CHARTS
 from .render.collage import DEFAULT_MARGIN, DEFAULT_RANKING, NO_LIMIT, RANKINGS
+from .render.dither import DEFAULT_DITHER, DITHERS
 from .render.fonts import DEFAULT_FONT, DEFAULT_LABEL_SIZE, FONTS, LABEL_SIZES
 from .render.packing import DEFAULT_LAYOUT, LAYOUTS
 from .source import (
@@ -120,6 +122,12 @@ class Settings:
     external_panel_size: str = SAME_AS_INKY
     lookback_hours: float = 24
     refresh_minutes: int = 0
+    # How the panel's page becomes six colors, a `dither.DITHERS` key. Anything but the
+    # default is an experiment.
+    panel_dither: str = DEFAULT_DITHER
+    # A test chart for the panel to show in place of the page, a `charts.CHARTS` key, or
+    # "" for the page.
+    panel_chart: str = ""
     # The collage's own default, as a percent.
     margin: int = round(DEFAULT_MARGIN * 100)
     # The panel's edges while unlocked, on the glass unrotated. None follows `margin`.
@@ -373,6 +381,10 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
         ),
         lookback_hours=_as_hours(raw.get("lookback_hours"), d.lookback_hours),
         refresh_minutes=_as_int(raw.get("refresh_minutes"), d.refresh_minutes, 0, 24 * 60),
+        panel_chart=_one_of(
+            str(raw.get("panel_chart", d.panel_chart)), ("", *CHARTS), d.panel_chart
+        ),
+        panel_dither=_one_of(str(raw.get("panel_dither", d.panel_dither)), DITHERS, d.panel_dither),
         margin=_as_int(raw.get("margin"), d.margin, 0, MARGIN_CEILING),
         margin_lock=_as_bool(raw.get("margin_lock"), d.margin_lock),
         margin_top=_as_edge(raw.get("margin_top"), d.margin_top),

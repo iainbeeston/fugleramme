@@ -43,6 +43,10 @@
     <select name="rotation">{{ options(rotations, settings.rotation) }}</select></label>
   <label><span>Refresh {{ hint("How long the panel holds a page before new birds may change it") }}</span>
     <select name="refresh_minutes">{{ options(refreshes, settings.refresh_minutes) }}</select></label>
+  <label><span>Dithering {{ hint("How the page is reduced to the panel's six colors. The experimental ones are being compared and may change or go.\n\nOnly the panels show it, once you save: the preview and the web view are full color.") }}</span>
+    <select name="panel_dither"{{ flags(disabled=not panel) }}>{{ options(dithers, settings.panel_dither) }}</select></label>
+  <label><span>Test chart {{ hint("Shows a test chart on the panels in place of the page, for judging the dithering, until this is set back to None. The web view keeps the page; /frame.png shows what the panels have.\n\nThe ink charts are exact dots, whatever Dithering says. Side by side shows the reference page through four ways of dithering at once.") }}</span>
+    <select name="panel_chart"{{ flags(disabled=not panel) }}>{{ options(charts, settings.panel_chart) }}</select></label>
 </div>
 
 <div class="card">

@@ -10,6 +10,7 @@ What the frame shows, and how to change it. Open the admin page at
 | Collage (default) | Every bird heard in the lookback window, packed nicely together |
 | Latest bird | The previous bird heard |
 | Newest arrival | The most recent new bird heard |
+| Reference page (experimental) | A fixed test page of colors, fine lines and six birds, for comparing the panel's [dithering](frame.md) options. The frame's button does not step to it |
 
 Press **A** on the panel to step through the modes, or pick one in the admin page.
 

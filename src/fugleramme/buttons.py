@@ -49,7 +49,7 @@ def _next(current: str, options: list[str]) -> str:
 def changes_for(label: str, settings: Settings, images_dir: Path) -> dict | None:
     """The settings a press writes, or None if the button does nothing."""
     if label == "A":
-        return {"mode": _next(settings.mode, list(MODES))}
+        return {"mode": _next(settings.mode, [k for k, mode in MODES.items() if mode.walked])}
     if label == "B":
         return {"show_names": not settings.show_names}
     if label == "C":

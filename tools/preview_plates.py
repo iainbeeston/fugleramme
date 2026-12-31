@@ -2,7 +2,9 @@
 
     uv run python tools/preview_plates.py out/ assets/artwork/classic/birds/turdus-merula.webp ...
 
-Writes `web.png` and `panel.png` into the folder, at the fallback panel's size.
+Writes `web.png` and `panel.png` into the folder, at the fallback panel's size, and for
+each way of dithering (`dither.DITHERS`) a `panel-<key>.png`, the page as the glass takes it,
+and a `proof-<key>.png`, the same dots in the inks' own colors, to look at on a screen.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from pathlib import Path
 
 from fugleramme.config import DEFAULT_PANEL_SIZE, PANEL_SIZES
 from fugleramme.render.collage import render_collage
-from fugleramme.render.dither import dither
+from fugleramme.render.dither import DITHERS, dither, proof
 
 
 def species(plate: Path) -> str:
@@ -33,6 +35,10 @@ def main() -> None:
     render_collage(entries, size).save(args.out / "web.png")
     panel = render_collage(entries, size, textured=False)
     dither(panel).save(args.out / "panel.png")
+    for key in DITHERS:
+        dotted = dither(panel, key)
+        dotted.save(args.out / f"panel-{key}.png")
+        proof(dotted).save(args.out / f"proof-{key}.png")
 
 
 if __name__ == "__main__":

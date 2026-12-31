@@ -335,3 +335,22 @@ def test_a_wrap_that_fails_keeps_the_wifi_and_the_power(frame, pi, monkeypatch):
     assert not giftform.wrap(io, frame, GIFT, chosen, Network(pi))  # type: ignore[arg-type]
     assert pi == []
     assert "✗ docker compose stop: no such service" in io.text()
+
+
+def test_the_picture_goes_to_the_glass_through_the_dither_the_frame_is_set_to(frame, monkeypatch):
+    dithered, pushed = [], []
+
+    class Glass:
+        def push(self, page, rotation):
+            pushed.append((page, rotation))
+
+    def dither(page, method):
+        dithered.append(method)
+        return page
+
+    monkeypatch.setattr(giftform, "dither", dither)
+    picked = replace(frame, settings=replace(frame.settings, panel_dither="oklab", rotation=180))
+    shown = gift.Splash("Birds near you", (), ("Turdus migratorius",))
+    giftform._on_panel(Script(), picked, Glass())(shown)
+    assert dithered == ["oklab"]
+    assert [(page.size, rotation) for page, rotation in pushed] == [((800, 480), 180)]
