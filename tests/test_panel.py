@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from fugleramme.panel import Panel, external_resolution, external_turn, resolution_of, to_glass
-from fugleramme.render.dither import _green, _palette_image, _pop, dither
+from fugleramme.render.dither import _fitted, _green, _palette_image, _pop, dither
 from fugleramme.render.paper import PANEL_PAPER
 
 # inky.inky_el133uf1.DESATURATED_PALETTE - what the driver quantizes against.
@@ -111,7 +111,9 @@ def test_only_green_artwork_leaves_the_plain_dither():
     greened.paste((60, 120, 50), (90, 20, 140, 100))
     for image, has_green in ((page, False), (greened, True)):
         popped = _pop(image)
-        plain = popped.quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
+        plain = _fitted(popped).quantize(
+            palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG
+        )
         moved = numpy.array(dither(image)) != numpy.array(plain)
         assert moved.any() == has_green
         assert not moved[~_green(popped)].any()

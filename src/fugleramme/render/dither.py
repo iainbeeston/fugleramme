@@ -73,6 +73,27 @@ _GREEN_SAT = 97
 _GREEN_VAL = 31
 
 
+# A colour stronger than any mix of PALETTE_6 is one the dither cannot pay off: the error runs
+# on until it clips, which leaves a pure cyan white and a fade to it in bands. `_fitted` brings
+# each to the palette's own colour for its hue. Indexed by the page's largest channel, the ink
+# nearest that primary; by its smallest, the colour opposite it, the two inks either side of
+# cyan and of magenta in halves.
+_PRIMARY = np.array([PALETTE_6[3], PALETTE_6[5], PALETTE_6[4]], np.float64)
+_SECONDARY = np.array(
+    [(_PRIMARY[1] + _PRIMARY[2]) / 2, (_PRIMARY[0] + _PRIMARY[2]) / 2, PALETTE_6[2]]
+)
+# How many times as strong as the palette's colour for a hue a pure one is. A colour that strong
+# is the palette's whole, so a weaker one, which the dither can make, stays about as it is.
+_PRIMARY_GAIN = max(PALETTE_6[1]) / np.ptp(_PRIMARY, axis=1)
+_SECONDARY_GAIN = np.array(
+    [
+        2 / (1 / _PRIMARY_GAIN[1] + 1 / _PRIMARY_GAIN[2]),
+        2 / (1 / _PRIMARY_GAIN[0] + 1 / _PRIMARY_GAIN[2]),
+        max(PALETTE_6[1]) / np.ptp(PALETTE_6[2]),
+    ]
+)
+
+
 def _palette_image(colours: list[tuple[int, ...]] = PALETTE_6) -> Image.Image:
     pal = Image.new("P", (1, 1))
     flat: list[int] = []
@@ -165,14 +186,52 @@ def _pop(image: Image.Image) -> Image.Image:
     return Image.fromarray(out)
 
 
+def _fitted(image: Image.Image) -> Image.Image:
+    """The page with each colour brought to one PALETTE_6 can mix. A colour is white, the
+    primary of its largest channel and the secondary without its smallest, in shares, and
+    comes out as those shares of the palette's colours for them, after its two colours are
+    widened by their gains as far as its white and black leave room. What is lighter than
+    the white ink is kept by the white in a colour, so pale plumage dithers as it did and a
+    bright pure colour is not washed out. The paper and anything as near it as a halo stay
+    as they are, or the page's tone moves and the halos ring the birds."""
+    rgb = np.asarray(image)
+    white = PALETTE_6[1]
+    # As far from the paper as `_pop` leaves a halo's furthest tone.
+    near = _HALO * _CONTRAST
+    out = np.empty_like(rgb)
+    for top in range(0, rgb.shape[0], _BAND):
+        band = rgb[top : top + _BAND]
+        within = [np.minimum(band[..., c], white[c]) for c in range(3)]
+        level = [within[c] / white[c] for c in range(3)]
+        low, high = np.minimum.reduce(level), np.maximum.reduce(level)
+        first, last = np.argmax(level, axis=0), np.argmin(level, axis=0)
+        one = 2 * high + low - sum(level)
+        two = high - low - one
+        room = 1 - one - two
+        wanted = one * (_PRIMARY_GAIN[first] - 1) + two * (_SECONDARY_GAIN[last] - 1)
+        more = np.minimum(wanted, room)
+        wider = 1 + np.divide(more, one + two, out=np.zeros_like(more), where=one + two > 0)
+        whiter = low * (1 - np.divide(more, room, out=np.zeros_like(more), where=room > 0))
+        apart = np.sqrt(sum((band[..., c] - float(PANEL_PAPER[c])) ** 2 for c in range(3)))
+        keep = np.minimum(np.exp((near - apart) / _FADE), 1)
+        for c in range(3):
+            mixed = wider * (one * _PRIMARY[first, c] + two * _SECONDARY[last, c])
+            made = mixed + whiter * (white[c] + (band[..., c] - within[c]))
+            out[top : top + _BAND, :, c] = np.clip(
+                np.rint(made + keep * (band[..., c] - made)), 0, 255
+            )
+    return Image.fromarray(out)
+
+
 def dither(image: Image.Image) -> Image.Image:
     """Quantize an RGB image to the 6-color panel palette (returns mode "P")."""
     popped = _pop(image)
-    page = popped.quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
+    fitted = _fitted(popped)
+    page = fitted.quantize(palette=_palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
     green = _green(popped)
     if not green.any():
         return page
-    greener = popped.quantize(
+    greener = fitted.quantize(
         palette=_palette_image(_GREEN_INK), dither=Image.Dither.FLOYDSTEINBERG
     )
     # The indices mean the same inks in both, so the page keeps PALETTE_6 for the driver's remap.
